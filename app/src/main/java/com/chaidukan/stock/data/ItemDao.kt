@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ItemDao {
-    @Query("SELECT * FROM items ORDER BY name COLLATE NOCASE")
+    @Query("SELECT * FROM items ORDER BY id")
     fun observeAll(): Flow<List<Item>>
 
     @Insert

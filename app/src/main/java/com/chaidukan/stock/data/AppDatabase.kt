@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [Item::class, HistoryEntry::class, Category::class, SubCategory::class], version = 3, exportSchema = false)
+@Database(entities = [Item::class, HistoryEntry::class, Category::class, SubCategory::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun itemDao(): ItemDao
     abstract fun historyDao(): HistoryDao
@@ -41,6 +41,19 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Version 3 -> 4: the shop's own default categories and items. The three starter categories from
+        // version 3 are removed if nothing uses them; anything the owner already added is kept.
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "DELETE FROM categories WHERE name IN ('Tobacco', 'Cigarette', 'Tea items') " +
+                        "AND id NOT IN (SELECT categoryId FROM items WHERE categoryId IS NOT NULL)"
+                )
+                db.execSQL("DELETE FROM subcategories WHERE categoryId NOT IN (SELECT id FROM categories)")
+                seedDefaults(db)
+            }
+        }
+
         private fun seedCategories(db: SupportSQLiteDatabase) {
             listOf("Tobacco", "Cigarette", "Tea items").forEachIndexed { index, name ->
                 db.execSQL("INSERT INTO categories (name, sortOrder) VALUES ('$name', ${index + 1})")
@@ -56,9 +69,9 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "chaidukan.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .addCallback(object : Callback() {
-                        override fun onCreate(db: SupportSQLiteDatabase) = seedCategories(db)
+                        override fun onCreate(db: SupportSQLiteDatabase) = seedDefaults(db)
                     })
                     .build()
                     .also { instance = it }
