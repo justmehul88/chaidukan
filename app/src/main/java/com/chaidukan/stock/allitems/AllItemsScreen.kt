@@ -16,10 +16,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -43,7 +48,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.chaidukan.stock.data.Category
 import com.chaidukan.stock.data.Item
+import com.chaidukan.stock.data.ListEntry
+import com.chaidukan.stock.data.SubCategory
+import com.chaidukan.stock.home.CategoryHeader
+import com.chaidukan.stock.home.SubLabel
 import com.chaidukan.stock.ui.Gray
 import com.chaidukan.stock.ui.Green
 import com.chaidukan.stock.ui.Ink
@@ -56,8 +66,9 @@ private val Red = Color(0xFFD9534F)
 @Composable
 fun AllItemsScreen(viewModel: AllItemsViewModel = viewModel()) {
     val s = LocalStrings.current
-    val loaded by viewModel.items.collectAsStateWithLifecycle()
-    val list = loaded
+    val loaded by viewModel.state.collectAsStateWithLifecycle()
+    val data = loaded
+    val list = data?.entries
 
     // The form is open when `formOpen` is true; `editing` is the item being edited (null = adding).
     var formOpen by remember { mutableStateOf(false) }
@@ -85,13 +96,19 @@ fun AllItemsScreen(viewModel: AllItemsViewModel = viewModel()) {
                     modifier = Modifier.align(Alignment.Center).padding(24.dp),
                 )
                 else -> LazyColumn(Modifier.fillMaxSize()) {
-                    items(list, key = { it.id }) { item ->
-                        ItemRow(
-                            item = item,
-                            onEdit = { editing = item; formOpen = true },
-                            onDelete = { deleting = item },
-                        )
-                        HorizontalDivider(color = Line, modifier = Modifier.padding(horizontal = 20.dp))
+                    items(list, key = { it.key }) { entry ->
+                        when (entry) {
+                            is ListEntry.Header -> CategoryHeader(entry.name ?: s.other)
+                            is ListEntry.Sub -> SubLabel(entry.name)
+                            is ListEntry.Row -> {
+                                ItemRow(
+                                    item = entry.item,
+                                    onEdit = { editing = entry.item; formOpen = true },
+                                    onDelete = { deleting = entry.item },
+                                )
+                                HorizontalDivider(color = Line, modifier = Modifier.padding(horizontal = 16.dp))
+                            }
+                        }
                     }
                 }
             }
@@ -107,12 +124,14 @@ fun AllItemsScreen(viewModel: AllItemsViewModel = viewModel()) {
         }
     }
 
-    if (formOpen) {
+    if (formOpen && data != null) {
         ItemFormDialog(
             existing = editing,
+            categories = data.categories,
+            subCategories = data.subCategories,
             onDismiss = { formOpen = false },
-            onSave = { name, description, photo ->
-                viewModel.save(editing, name, description, photo)
+            onSave = { name, description, photo, categoryId, subCategoryId ->
+                viewModel.save(editing, name, description, photo, categoryId, subCategoryId)
                 formOpen = false
             },
         )
@@ -138,18 +157,18 @@ fun AllItemsScreen(viewModel: AllItemsViewModel = viewModel()) {
 private fun ItemRow(item: Item, onEdit: () -> Unit, onDelete: () -> Unit) {
     val s = LocalStrings.current
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ItemPhoto(path = item.photoPath, size = 56.dp)
-        Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-            Text(item.name, color = Ink, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        ItemPhoto(path = item.photoPath, size = 40.dp)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(item.name, color = Ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (item.description != null) {
                 Text(
                     item.description,
                     color = Gray,
-                    fontSize = 14.sp,
-                    maxLines = 2,
+                    fontSize = 13.sp,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -162,12 +181,16 @@ private fun ItemRow(item: Item, onEdit: () -> Unit, onDelete: () -> Unit) {
 @Composable
 private fun ItemFormDialog(
     existing: Item?,
+    categories: List<Category>,
+    subCategories: List<SubCategory>,
     onDismiss: () -> Unit,
-    onSave: (name: String, description: String, photo: Any?) -> Unit,
+    onSave: (name: String, description: String, photo: Any?, categoryId: Long?, subCategoryId: Long?) -> Unit,
 ) {
     val s = LocalStrings.current
     var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
     var description by rememberSaveable { mutableStateOf(existing?.description ?: "") }
+    var categoryId by rememberSaveable { mutableStateOf(existing?.categoryId) }
+    var subCategoryId by rememberSaveable { mutableStateOf(existing?.subCategoryId) }
     // String = saved photo path, Uri = freshly picked, null = none.
     var photo by rememberSaveable { mutableStateOf<Any?>(existing?.photoPath) }
 
@@ -218,6 +241,26 @@ private fun ItemFormDialog(
                     colors = fieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                DropdownField(
+                    label = s.category,
+                    valueText = categories.firstOrNull { it.id == categoryId }?.name ?: s.other,
+                    options = listOf<Pair<Long?, String>>(null to s.other) + categories.map { it.id to it.name },
+                    onPick = { picked ->
+                        if (picked != categoryId) subCategoryId = null
+                        categoryId = picked
+                    },
+                )
+                if (categoryId != null) {
+                    val subsOfCategory = subCategories.filter { it.categoryId == categoryId }
+                    if (subsOfCategory.isNotEmpty()) {
+                        DropdownField(
+                            label = s.subCategoryOptional,
+                            valueText = subsOfCategory.firstOrNull { it.id == subCategoryId }?.name ?: s.noneOption,
+                            options = listOf<Pair<Long?, String>>(null to s.noneOption) + subsOfCategory.map { it.id to it.name },
+                            onPick = { subCategoryId = it },
+                        )
+                    }
+                }
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
@@ -239,7 +282,7 @@ private fun ItemFormDialog(
                         Box(contentAlignment = Alignment.Center) { Text(s.cancel, color = Ink, fontSize = 16.sp) }
                     }
                     Button(
-                        onClick = { onSave(name, description, photo) },
+                        onClick = { onSave(name, description, photo, categoryId, subCategoryId) },
                         enabled = name.isNotBlank(),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -263,3 +306,33 @@ private fun fieldColors() = OutlinedTextFieldDefaults.colors(
     cursorColor = Green,
     unfocusedBorderColor = Line,
 )
+
+@Composable
+private fun DropdownField(
+    label: String,
+    valueText: String,
+    options: List<Pair<Long?, String>>,
+    onPick: (Long?) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedTextField(
+            value = valueText,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = { Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = Gray) },
+            colors = fieldColors(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Box(Modifier.matchParentSize().clickable { expanded = true })
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, containerColor = Color.White) {
+            options.forEach { (id, name) ->
+                DropdownMenuItem(
+                    text = { Text(name, color = Ink) },
+                    onClick = { onPick(id); expanded = false },
+                )
+            }
+        }
+    }
+}

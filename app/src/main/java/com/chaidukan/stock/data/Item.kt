@@ -14,4 +14,6 @@ data class Item(
     val description: String? = null,
     val photoPath: String? = null,
     val quantity: Int = 0,
+    val categoryId: Long? = null,
+    val subCategoryId: Long? = null,
 )

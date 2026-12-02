@@ -79,3 +79,11 @@ Test checklist: add 3 items (one with photo, one without) in All Items; set quan
 ## 7. Continue prompt (paste into the new chat)
 
 > I'm continuing an Android app (Kotlin, Jetpack Compose, Room, offline, no login) called Chai Dukan inventory. The attached zip contains the project and PROJECT_CONTEXT.md with the full requirements, decisions and build stages. All 6 stages are done. Please read PROJECT_CONTEXT.md and help me fix any compile errors or changes I ask for. Keep the design minimal and white with green buttons, as described.
+
+## 9. Categories (added after Stage 6)
+
+Items now have a main category and an optional sub-category. Home and All Items show items grouped by category (Setting order), then sub-category, then name; items with no category go last under "Other". Home rows are compact (32dp photo, 30dp buttons). Setting has a new "Category order" section at the top: add, rename, delete, and move categories and sub-categories up or down. Deleting a category keeps its items (they move to Other). Default categories on a fresh install or on upgrade: Tobacco, Cigarette, Tea items. Room DB is version 3 (migration 2 to 3). The WhatsApp message is still ONE numbered list (no category headings) but is ordered by category. Files: data/Category.kt, data/CategoryDao.kt, data/Grouping.kt, setting/CategorySection.kt, setting/CategorySettingsViewModel.kt. NOT YET COMPILED: build on GitHub Actions to check.
+
+## 8. Build status
+
+The project compiled successfully on GitHub Actions (repo justmehul88/chaidukan, workflow `.github/workflows/build-apk.yml`, about 3 minutes). Each push to `main` builds a debug APK, downloadable from the run's Artifacts section (`chaidukan-apk`). `codemagic.yaml` is also included (free plan uses `mac_mini_m2`, queue can be long), but GitHub Actions is the working route.

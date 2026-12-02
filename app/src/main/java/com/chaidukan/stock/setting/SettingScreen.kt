@@ -57,6 +57,7 @@ fun SettingScreen() {
         HorizontalDivider(color = Line)
 
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            CategorySection()
             Section(s.messageStyle) {
                 Choice(s.styleNumbered, settings.messageStyle == MessageStyle.NUMBERED) {
                     repo.setMessageStyle(MessageStyle.NUMBERED)

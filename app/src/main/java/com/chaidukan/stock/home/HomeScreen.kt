@@ -6,7 +6,6 @@ import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,27 +37,32 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.chaidukan.stock.data.Item
+import com.chaidukan.stock.data.ListEntry
 import com.chaidukan.stock.ui.Gray
 import com.chaidukan.stock.ui.Green
 import com.chaidukan.stock.ui.Ink
-import com.chaidukan.stock.ui.Line
 import com.chaidukan.stock.ui.ItemPhoto
+import com.chaidukan.stock.ui.Line
 import com.chaidukan.stock.ui.LocalStrings
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private val DarkGreen = Color(0xFF2E7D4F)
+
 @Composable
 fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
     val s = LocalStrings.current
     val context = LocalContext.current
-    val loaded by viewModel.items.collectAsStateWithLifecycle()
+    val loaded by viewModel.entries.collectAsStateWithLifecycle()
     val list = loaded
+    val hasQuantity = list.orEmpty().any { it is ListEntry.Row && it.item.quantity > 0 }
 
     Column(Modifier.fillMaxSize()) {
         Text(
@@ -66,7 +70,7 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
             color = Ink,
             fontSize = 22.sp,
             fontWeight = FontWeight.Medium,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
         )
         HorizontalDivider(color = Line)
 
@@ -81,14 +85,20 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
                     modifier = Modifier.align(Alignment.Center).padding(24.dp),
                 )
                 else -> LazyColumn(Modifier.fillMaxSize()) {
-                    items(list, key = { it.id }) { item ->
-                        ItemRow(
-                            item = item,
-                            onMinus = { viewModel.decrease(item) },
-                            onPlus = { viewModel.increase(item) },
-                            onClear = { viewModel.clear(item) },
-                        )
-                        HorizontalDivider(color = Line, modifier = Modifier.padding(horizontal = 20.dp))
+                    items(list, key = { it.key }) { entry ->
+                        when (entry) {
+                            is ListEntry.Header -> CategoryHeader(entry.name ?: s.other)
+                            is ListEntry.Sub -> SubLabel(entry.name)
+                            is ListEntry.Row -> {
+                                ItemRow(
+                                    item = entry.item,
+                                    onMinus = { viewModel.decrease(entry.item) },
+                                    onPlus = { viewModel.increase(entry.item) },
+                                    onClear = { viewModel.clear(entry.item) },
+                                )
+                                HorizontalDivider(color = Line, modifier = Modifier.padding(horizontal = 16.dp))
+                            }
+                        }
                     }
                 }
             }
@@ -102,7 +112,7 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
                 clipboard.setPrimaryClip(ClipData.newPlainText("Chai Dukan order", message))
                 Toast.makeText(context, s.copied, Toast.LENGTH_LONG).show()
             },
-            enabled = list?.any { it.quantity > 0 } == true,
+            enabled = hasQuantity,
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Green,
@@ -118,42 +128,62 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
 }
 
 @Composable
+fun CategoryHeader(name: String) {
+    Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 2.dp)) {
+        Surface(color = Green.copy(alpha = 0.14f), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = name,
+                color = DarkGreen,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun SubLabel(name: String) {
+    Text(
+        text = name,
+        color = Gray,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 8.dp, bottom = 0.dp),
+    )
+}
+
+@Composable
 private fun ItemRow(item: Item, onMinus: () -> Unit, onPlus: () -> Unit, onClear: () -> Unit) {
     val s = LocalStrings.current
-    Box(Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ItemPhoto(path = item.photoPath, size = 56.dp)
-
-            Text(
-                text = item.name,
-                color = Ink,
-                fontSize = 17.sp,
-                maxLines = 2,
-                modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
-            )
-
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                RoundButton("−", s.decrease(item.name), onMinus)
-                Text(
-                    text = String.format(Locale.ROOT, "%02d", item.quantity),
-                    color = Ink,
-                    fontSize = 18.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.widthIn(min = 28.dp),
-                )
-                RoundButton("+", s.increase(item.name), onPlus)
-            }
-        }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ItemPhoto(path = item.photoPath, size = 32.dp)
+        Text(
+            text = item.name,
+            color = Ink,
+            fontSize = 15.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+        )
+        RoundButton("−", s.decrease(item.name), onMinus)
+        Text(
+            text = String.format(Locale.ROOT, "%02d", item.quantity),
+            color = Ink,
+            fontSize = 16.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(min = 30.dp),
+        )
+        RoundButton("+", s.increase(item.name), onPlus)
         Icon(
             imageVector = Icons.Default.Close,
             contentDescription = s.removeFromOrder(item.name),
             tint = Gray,
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 2.dp, end = 8.dp)
+                .padding(start = 4.dp)
                 .size(28.dp)
                 .clickable(onClick = onClear)
                 .padding(6.dp),
@@ -168,10 +198,10 @@ private fun RoundButton(symbol: String, description: String, onClick: () -> Unit
         shape = CircleShape,
         color = Color.White,
         border = BorderStroke(1.5.dp, Green),
-        modifier = Modifier.size(36.dp).semantics { contentDescription = description },
+        modifier = Modifier.size(30.dp).semantics { contentDescription = description },
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(symbol, color = Green, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+            Text(symbol, color = Green, fontSize = 20.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
