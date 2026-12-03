@@ -93,3 +93,6 @@ Two buttons above the bottom bar: "Copy message" (clipboard) and "Share message"
 
 ## 11. Signing
 Debug builds use a fixed keystore (app/chaidukan-debug.keystore, password android). Needed because GitHub runners otherwise sign each build with a new random key, and Android refuses to update ("App not installed"). After the first install of a build signed with this key, later builds update in place.
+
+## 12. App name and icon
+App name "Kaneya Tea" (res/values/strings.xml). Launcher icon from the user's 1024px bag artwork: legacy PNGs plus an adaptive icon (generated gradient background + bag foreground) in res/mipmap-*.
