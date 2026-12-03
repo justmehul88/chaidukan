@@ -17,6 +17,16 @@ android {
         versionName = "0.1"
     }
 
+    signingConfigs {
+        // Fixed key committed in the repo so every build is signed the same way and installs as an update.
+        getByName("debug") {
+            storeFile = file("chaidukan-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false

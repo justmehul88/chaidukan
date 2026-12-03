@@ -90,3 +90,6 @@ The project compiled successfully on GitHub Actions (repo justmehul88/chaidukan,
 
 ## 10. Copy and Share buttons (Home)
 Two buttons above the bottom bar: "Copy message" (clipboard) and "Share message" (opens WhatsApp directly via ACTION_SEND with package com.whatsapp, then com.whatsapp.w4b, then the system share sheet). Both save to History and reset quantities.
+
+## 11. Signing
+Debug builds use a fixed keystore (app/chaidukan-debug.keystore, password android). Needed because GitHub runners otherwise sign each build with a new random key, and Android refuses to update ("App not installed"). After the first install of a build signed with this key, later builds update in place.
