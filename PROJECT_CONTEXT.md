@@ -87,3 +87,6 @@ Items now have a main category and an optional sub-category. Home and All Items 
 ## 8. Build status
 
 The project compiled successfully on GitHub Actions (repo justmehul88/chaidukan, workflow `.github/workflows/build-apk.yml`, about 3 minutes). Each push to `main` builds a debug APK, downloadable from the run's Artifacts section (`chaidukan-apk`). `codemagic.yaml` is also included (free plan uses `mac_mini_m2`, queue can be long), but GitHub Actions is the working route.
+
+## 10. Copy and Share buttons (Home)
+Two buttons above the bottom bar: "Copy message" (clipboard) and "Share message" (opens WhatsApp directly via ACTION_SEND with package com.whatsapp, then com.whatsapp.w4b, then the system share sheet). Both save to History and reset quantities.
